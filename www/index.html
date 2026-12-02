@@ -558,10 +558,12 @@ footer{letter-spacing:.01em;line-height:1.8}
 </div>
 <div class="space-y-3 pt-1">
  <h3 class="text-sm font-extrabold text-slate-700"><i class="fa-solid fa-chart-simple text-emerald-600 ml-1"></i> الميزانية العامة</h3>
- <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+ <div class="grid grid-cols-2 lg:grid-cols-3 gap-2">
   <div class="rounded-lg border bg-white p-3"><p class="text-[10px] text-slate-500">مجموع المداخيل</p><b class="text-sm text-emerald-700" id="kpi-total-income">0 د.م.</b></div>
   <div class="rounded-lg border bg-white p-3"><p class="text-[10px] text-slate-500">مجموع المصاريف</p><b class="text-sm text-rose-600" id="kpi-total-expenses">0 د.م.</b></div>
   <div class="rounded-lg border bg-white p-3"><p class="text-[10px] text-slate-500">الرصيد الصافي</p><b class="text-sm text-amber-700" id="kpi-net-balance">0 د.م.</b></div>
+  <div class="rounded-lg border border-cyan-200 bg-cyan-50 p-3"><p class="text-[10px] text-cyan-800">مداخيل قطاع الماء</p><b class="text-sm text-cyan-800" id="kpi-sector-water-income">0 د.م.</b></div>
+  <div class="rounded-lg border border-amber-200 bg-amber-50 p-3"><p class="text-[10px] text-amber-800">مداخيل قطاع المسجد</p><b class="text-sm text-amber-800" id="kpi-sector-mosque-income">0 د.م.</b></div>
   <div class="rounded-lg border bg-white p-3"><p class="text-[10px] text-slate-500">المستحقات غير المحصلة</p><b class="text-sm text-sky-700" id="kpi-receivables">0 د.م.</b><div class="text-[9px] text-slate-400 mt-1">واجبات: <span id="kpi-dues-unpaid">0</span> · ماء: <span id="kpi-water-unpaid">0</span></div></div>
  </div>
  <h3 class="text-sm font-extrabold text-slate-700 pt-1"><i class="fa-solid fa-wallet text-amber-600 ml-1"></i> الصندوق والسلف</h3>
@@ -3219,6 +3221,7 @@ footer{letter-spacing:.01em;line-height:1.8}
                 }
                 if (id === 'inc-project' || id === 'due-target-project') {
                     el.innerHTML = '<option value="" disabled selected>اختر المشروع أو القطاع</option><option value="__water_sector__">قطاع الماء</option>';
+                    if (id === 'inc-project') el.innerHTML += '<option value="__mosque_sector__">قطاع المسجد</option>';
                 }
                 appData.projects.filter(p => p.status !== 'ARCHIVED').forEach(p => {
                     const opt = document.createElement('option');
@@ -3248,9 +3251,10 @@ footer{letter-spacing:.01em;line-height:1.8}
         }
 
         function getProjectStats(projectId) {
-            // معاملات قطاع الماء تُدار في دفتر الماء المستقل، ولا تدخل في أرصدة المشاريع.
+            // تُحتسب كل عملية مرتبطة بالمشروع مهما كان تصنيف القطاع المخزن فيها.
+            // فواتير ودفعات العدادات ذات السجل المستقل فقط تُستثنى من حساب المشروع.
             const projectTransactions = (appData.transactions || []).filter(t =>
-                t.projectId === projectId && t.sector !== 'water' && t.sectorId !== 'water' && !t.waterInvoiceId
+                String(t.projectId || '') === String(projectId) && !t.waterInvoiceId
             );
             const incomes = projectTransactions
                 .filter(t => t.type === 'INCOME')
@@ -3270,6 +3274,19 @@ footer{letter-spacing:.01em;line-height:1.8}
 
             const balance = (incomes + transfersIn) - (expenses + transfersOut);
             return { incomes, expenses, transfersIn, transfersOut, balance };
+        }
+
+        function getPublicSectorIncome(sector) {
+            return (appData.transactions || []).filter(t => {
+                if (t.type !== 'INCOME' || t.waterInvoiceId) return false;
+                const linkedProject = (appData.projects || []).find(p =>
+                    String(p.id) === String(t.projectId || '')
+                );
+                const actualSector = linkedProject
+                    ? linkedProject.sector
+                    : (t.sector || t.sectorId || '');
+                return String(actualSector).toLowerCase() === String(sector).toLowerCase();
+            }).reduce((sum, t) => sum + Number(t.amount || 0), 0);
         }
 
 
@@ -3294,6 +3311,12 @@ footer{letter-spacing:.01em;line-height:1.8}
             document.getElementById('kpi-total-income').textContent = totalIncome.toLocaleString() + ' د.م.';
             document.getElementById('kpi-total-expenses').textContent = totalExpense.toLocaleString() + ' د.م.';
             document.getElementById('kpi-net-balance').textContent = netBalance.toLocaleString() + ' د.م.';
+            const waterSectorIncome = getPublicSectorIncome('water');
+            const mosqueSectorIncome = getPublicSectorIncome('mosque');
+            const waterSectorKpi = document.getElementById('kpi-sector-water-income');
+            const mosqueSectorKpi = document.getElementById('kpi-sector-mosque-income');
+            if (waterSectorKpi) waterSectorKpi.textContent = waterSectorIncome.toLocaleString() + ' د.م.';
+            if (mosqueSectorKpi) mosqueSectorKpi.textContent = mosqueSectorIncome.toLocaleString() + ' د.م.';
             document.getElementById('kpi-receivables').textContent = (waterUnpaidTotal + duesUnpaidTotal).toLocaleString() + ' د.م.';
             document.getElementById('kpi-water-unpaid').textContent = waterUnpaidTotal.toLocaleString() + ' د.م.';
             document.getElementById('kpi-dues-unpaid').textContent = duesUnpaidTotal.toLocaleString() + ' د.م.';
@@ -3628,6 +3651,7 @@ footer{letter-spacing:.01em;line-height:1.8}
                             <td class="p-3 text-slate-600">${t.performedByName || 'غير مسجل'}</td>
                             <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
                                 <button type="button" onclick="viewReceipt('${t.id}')" title="عرض وطباعة الوصل" aria-label="عرض وطباعة الوصل" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded font-bold border border-slate-300 cursor-pointer"><i class="fa-solid fa-print"></i></button>
+                                ${(!activeMembership || canCloudWrite('finance')) && !t.waterInvoiceId ? `<button type="button" onclick="editFinancialTransaction('${t.id}')" title="تعديل العملية" class="bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-1 rounded font-bold border border-sky-200 cursor-pointer"><i class="fa-solid fa-pen"></i></button>` : ''}
                                 ${activeMembership?.role==='president' ? `<button type="button" onclick="openUndoTransactionModal('${t.id}')" title="تراجع أو مسح العملية" class="bg-rose-50 hover:bg-rose-100 text-rose-700 px-2 py-1 rounded font-bold border border-rose-200 cursor-pointer"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
                             </td>
                         </tr>
@@ -5903,11 +5927,15 @@ footer{letter-spacing:.01em;line-height:1.8}
             const category = document.getElementById('inc-category')?.value;
             const projectSelect = document.getElementById('inc-project');
             if (!projectSelect) return;
-            if (['مداخيل ماء', 'واجبات اشتراك'].includes(category)) {
+            const current = projectSelect.value;
+            const isGeneralDestination = current === '__water_sector__' || current === '__mosque_sector__';
+            if (['مداخيل ماء', 'واجبات اشتراك'].includes(category) && (!current || isGeneralDestination)) {
                 projectSelect.value = '__water_sector__';
-            } else if (projectSelect.value === '__water_sector__' || !projectSelect.value) {
-                const firstProject = Array.from(projectSelect.options).find(o => o.value && o.value !== '__water_sector__');
-                if (firstProject) projectSelect.value = firstProject.value;
+            } else if (!['مداخيل ماء', 'واجبات اشتراك'].includes(category) && isGeneralDestination) {
+                const firstProject = Array.from(projectSelect.options).find(o =>
+                    o.value && !['__water_sector__', '__mosque_sector__'].includes(o.value)
+                );
+                projectSelect.value = firstProject ? firstProject.value : '';
             }
         }
 
@@ -5917,10 +5945,12 @@ footer{letter-spacing:.01em;line-height:1.8}
             const date = document.getElementById('inc-date').value;
             const projectChoice = document.getElementById('inc-project').value;
             const category = document.getElementById('inc-category').value;
-            const isWaterIncome = ['مداخيل ماء', 'واجبات اشتراك'].includes(category) || projectChoice === '__water_sector__';
-            const selectedProject = isWaterIncome ? null : appData.projects.find(p => p.id === projectChoice && p.status !== 'ARCHIVED');
-            if ((!isWaterIncome && !selectedProject) || !Number.isFinite(amount) || amount <= 0 || !date) { showToast('اختر مشروعاً نشطاً أو قطاع الماء وأدخل مبلغاً وتاريخاً صحيحين', true); return; }
-            const projectId = isWaterIncome ? '' : projectChoice;
+            const generalSector = projectChoice === '__water_sector__' ? 'water'
+                : projectChoice === '__mosque_sector__' ? 'mosque' : '';
+            const selectedProject = generalSector ? null
+                : appData.projects.find(p => String(p.id) === String(projectChoice) && p.status !== 'ARCHIVED');
+            if ((!generalSector && !selectedProject) || !Number.isFinite(amount) || amount <= 0 || !date) { showToast('اختر مشروعاً نشطاً أو قطاعاً عاماً وأدخل مبلغاً وتاريخاً صحيحين', true); return; }
+            const projectId = generalSector ? '' : projectChoice;
             const party = document.getElementById('inc-payer').value.trim();
             const method = document.getElementById('inc-method').value;
             const receiver = document.getElementById('inc-receiver').value;
@@ -5932,7 +5962,7 @@ footer{letter-spacing:.01em;line-height:1.8}
                 date,
                 type: "INCOME",
                 projectId,
-                sector: isWaterIncome ? 'water' : (selectedProject.sector || 'other'),
+                sector: generalSector || (selectedProject.sector || 'other'),
                 category,
                 party,
                 amount,
@@ -6616,8 +6646,8 @@ function renderMeetingOverview(){
     const open=box.classList.contains('hidden');
     if(!open){box.classList.add('hidden');btn.setAttribute('aria-expanded','false');return;}
     const pid=card.dataset.projectId;
-    const tx=(appData.transactions||[]).filter(t=>String(t.projectId||'')===String(pid) && !t.waterInvoiceId && (t.sector!=='water' && t.sectorId!=='water' || t.category==='مساهمة ساكنة')).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
-    box.innerHTML=tx.length?tx.map(t=>`<div class="rounded-lg border p-2 text-[11px] flex flex-wrap justify-between gap-2"><div><b>${esc(t.type==='INCOME'?'مدخول':'مصروف')} · ${esc(t.reason||t.category||'عملية مالية')}</b><div class="text-slate-500 mt-1">${esc(t.date||'')} · ${esc(t.party||'')} · ${esc(t.receiptNo||'')}</div></div><strong class="${t.type==='INCOME'?'text-emerald-700':'text-rose-700'}">${t.type==='INCOME'?'+':'−'}${money(t.amount)} د.م.</strong></div>`).join(''):'<p class="text-xs text-slate-500 text-center py-3">لا توجد عمليات مالية مرتبطة بهذا المشروع بعد.</p>';
+    const tx=(appData.transactions||[]).filter(t=>String(t.projectId||'')===String(pid) && !t.waterInvoiceId).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    box.innerHTML=tx.length?tx.map(t=>`<div class="rounded-lg border p-2 text-[11px] flex flex-wrap justify-between gap-2"><div><b>${esc(t.type==='INCOME'?'مدخول':'مصروف')} · ${esc(t.reason||t.category||'عملية مالية')}</b><div class="text-slate-500 mt-1">${esc(t.date||'')} · ${esc(t.party||'')} · ${esc(t.receiptNo||'')}</div></div><div class="flex items-center gap-2"><strong class="${t.type==='INCOME'?'text-emerald-700':'text-rose-700'}">${t.type==='INCOME'?'+':'−'}${money(t.amount)} د.م.</strong>${(!activeMembership || canCloudWrite('finance'))&&!t.waterInvoiceId?`<button type="button" onclick="editFinancialTransaction('${t.id}')" title="تعديل العملية" class="text-sky-700 bg-sky-50 border border-sky-200 rounded px-2 py-1"><i class="fa-solid fa-pen"></i></button>`:''}</div></div>`).join(''):'<p class="text-xs text-slate-500 text-center py-3">لا توجد عمليات مالية مرتبطة بهذا المشروع بعد.</p>';
     box.classList.remove('hidden');btn.setAttribute('aria-expanded','true');btn.innerHTML='إخفاء العمليات <i class="fa-solid fa-chevron-up mr-1"></i>';
   });
 
@@ -6641,15 +6671,36 @@ function renderMeetingOverview(){
     }
   };
 
-  // Dues assigned to a water-sector project still belong to that project; only meter invoices stay in the separate water ledger.
+  // Count every linked income/expense regardless of sector; meter invoices stay in their separate ledger.
   window.getProjectStats=function(projectId){
-    const tx=(appData.transactions||[]).filter(t=>String(t.projectId||'')===String(projectId)&&!t.waterInvoiceId&&(t.sector!=='water'&&t.sectorId!=='water'||t.category==='مساهمة ساكنة'));
-    const incomes=tx.filter(t=>t.type==='INCOME').reduce((s,t)=>s+Number(t.amount||0),0);
-    const expenses=tx.filter(t=>t.type==='EXPENSE').reduce((s,t)=>s+Number(t.amount||0),0);
-    const transfersIn=(appData.transfers||[]).filter(t=>t.toProjectId===projectId).reduce((s,t)=>s+Number(t.amount||0),0);
-    const transfersOut=(appData.transfers||[]).filter(t=>t.fromProjectId===projectId).reduce((s,t)=>s+Number(t.amount||0),0);
+    const tx=(appData.transactions||[]).filter(t=>String(t.projectId??t.project_id??'')===String(projectId)&&!t.waterInvoiceId);
+    const incomes=tx.filter(t=>String(t.type).toUpperCase()==='INCOME').reduce((s,t)=>s+Number(t.amount||0),0);
+    const expenses=tx.filter(t=>String(t.type).toUpperCase()==='EXPENSE').reduce((s,t)=>s+Number(t.amount||0),0);
+    const transfersIn=(appData.transfers||[]).filter(t=>String(t.toProjectId??t.to_project_id??'')===String(projectId)).reduce((s,t)=>s+Number(t.amount||0),0);
+    const transfersOut=(appData.transfers||[]).filter(t=>String(t.fromProjectId??t.from_project_id??'')===String(projectId)).reduce((s,t)=>s+Number(t.amount||0),0);
     return {incomes,expenses,transfersIn,transfersOut,balance:incomes+transfersIn-expenses-transfersOut};
   };
+
+  // Edit an existing transaction in place and retain a before/after audit trail.
+  window.editFinancialTransaction=function(trxId){
+    const trx=(appData.transactions||[]).find(t=>String(t.id)===String(trxId));
+    if(!trx)return showToast('لم يتم العثور على العملية',true);
+    if(activeMembership && typeof canCloudWrite==='function' && !canCloudWrite('finance'))return showToast('لا تتوفر لحسابك صلاحية تعديل العمليات المالية',true);
+    if(trx.waterInvoiceId)return showToast('تعديل دفعات فواتير الماء يتم من سجل الفواتير',true);
+    const before={date:trx.date,type:trx.type,amount:Number(trx.amount||0),party:trx.party||'',category:trx.category||'',reason:trx.reason||'',projectId:trx.projectId||''};
+    const date=prompt('تاريخ العملية (YYYY-MM-DD):',before.date||'');if(date===null)return;
+    const amountText=prompt('المبلغ بالدرهم:',String(before.amount));if(amountText===null)return;
+    const amount=Number(amountText);
+    const party=prompt('الطرف / المستفيد:',before.party);if(party===null)return;
+    const reason=prompt('البيان أو السبب:',before.reason);if(reason===null)return;
+    const category=prompt('تصنيف العملية:',before.category);if(category===null)return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())||!Number.isFinite(amount)||amount<=0||!party.trim())return showToast('تحقق من التاريخ والمبلغ والطرف',true);
+    trx.date=date.trim();trx.amount=amount;trx.party=party.trim();trx.reason=reason.trim();trx.category=category.trim();
+    trx.editedAt=new Date().toISOString();trx.editedBy=activeMembership?.full_name||appData.currentUser||'المستخدم الحالي';
+    logAudit('تعديل عملية مالية',`العملية ${trx.receiptNo||trx.id}: قبل ${before.amount} درهم / ${before.party}؛ بعد ${amount} درهم / ${trx.party}؛ البيان: ${trx.reason}`);
+    saveState();renderAll();showToast('تم تعديل العملية وتسجيل التعديل في سجل المراجعة');
+  };
+
 
   // Replace dues payment handling so a general family payment is allocated to each due's chosen project.
   window.handlePayDuesSubmit=function(e){
