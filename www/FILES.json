@@ -1,0 +1,74 @@
+[
+  {
+    "path": "README-AR.md",
+    "bytes": 2064
+  },
+  {
+    "path": "app.css",
+    "bytes": 37778
+  },
+  {
+    "path": "core-application.js",
+    "bytes": 271023
+  },
+  {
+    "path": "index.html",
+    "bytes": 3561503
+  },
+  {
+    "path": "legacy-meetings-disabled.js",
+    "bytes": 107
+  },
+  {
+    "path": "meetings-navigation.js",
+    "bytes": 1566
+  },
+  {
+    "path": "meetings-overview.js",
+    "bytes": 1411
+  },
+  {
+    "path": "meetings-panels.js",
+    "bytes": 3147
+  },
+  {
+    "path": "meetings-refinements.js",
+    "bytes": 881
+  },
+  {
+    "path": "meetings-ui-import.js",
+    "bytes": 5756
+  },
+  {
+    "path": "members-registry-v27.js",
+    "bytes": 17447
+  },
+  {
+    "path": "population-registry-v28.js",
+    "bytes": 17024
+  },
+  {
+    "path": "population-sector-v29.js",
+    "bytes": 1481
+  },
+  {
+    "path": "population-window-reference.html",
+    "bytes": 29269
+  },
+  {
+    "path": "service-worker.js",
+    "bytes": 2364
+  },
+  {
+    "path": "tailwind-config.js",
+    "bytes": 757
+  },
+  {
+    "path": "water-navigation.js",
+    "bytes": 232
+  },
+  {
+    "path": "water-ui-enhancements.js",
+    "bytes": 4421
+  }
+]
