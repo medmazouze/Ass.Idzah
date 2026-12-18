@@ -1,4 +1,4 @@
-name: Deploy Association App
+name: Deploy to GitHub Pages
 
 on:
   workflow_dispatch:
@@ -27,10 +27,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Verify Website Files
+        run: |
+          test -f ./index.html || {
+            echo "ERROR: index.html not found"
+            exit 1
+          }
+
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: ./www
+          path: .
 
       - name: Deploy to GitHub Pages
         id: deployment
