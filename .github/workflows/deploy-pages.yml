@@ -1,3 +1,4 @@
+
 name: Deploy to GitHub Pages
 
 on:
@@ -30,17 +31,16 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      - name: Verify Website Files
+      - name: Verify Website
         run: |
-          test -f ./index.html || {
-            echo "ERROR: index.html not found"
-            exit 1
-          }
+          echo "Checking www folder..."
+          ls -la ./www
+          test -f ./www/index.html
 
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: .
+          path: ./www
 
       - name: Deploy to GitHub Pages
         id: deployment
