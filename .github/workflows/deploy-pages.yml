@@ -29,7 +29,7 @@ jobs:
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: ./www
 
   deploy:
     needs: build
