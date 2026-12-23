@@ -1006,6 +1006,7 @@ footer{letter-spacing:.01em;line-height:1.8}
 <div class="flex flex-wrap gap-2"><button class="rounded-lg bg-slate-900 text-white px-4 py-2.5 text-xs font-bold" onclick="edzakhPrintSelectedReport()" type="button"><i class="fa-solid fa-print ml-1"></i> إعداد التقرير والطباعة</button><button class="rounded-lg border px-4 py-2.5 text-xs font-bold" onclick="edzakhResetReportFilters()" type="button">مسح التصفية</button></div>
 <p class="text-[10px] text-slate-400">تعرض التقارير السجلات المحفوظة فقط، ولا تغيّر أي بيانات.</p>
 </div>
+
 <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4 no-print" id="reports-data-io-panel">
 <div class="border-b pb-3">
 <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
@@ -1108,6 +1109,15 @@ footer{letter-spacing:.01em;line-height:1.8}
 <p class="text-xs text-slate-500">إدارة حسابات مستخدمي الجمعية وصلاحياتهم من داخل التطبيق.</p>
 </div>
 <button class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg px-4 py-3 shadow flex items-center gap-2" onclick="openModal('modalAddUser'); updateUserSectorField()" type="button"><i class="fa-solid fa-user-plus"></i> إضافة حساب جديد</button>
+</div>
+<div id="full-app-backup-panel" class="bg-white p-5 rounded-xl shadow-sm border border-emerald-200 space-y-3 no-print">
+<div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-database"></i></span><div><h3 class="font-extrabold text-slate-800">نسخة احتياطية شاملة للتطبيق</h3><p class="text-[11px] text-slate-500">تصدير واستيراد جميع البيانات والسجلات، بما فيها الواجبات والأداءات والأرشيف والمشاريع والماء والمنخرطون والاجتماعات والإعدادات.</p></div></div>
+<div class="flex flex-col sm:flex-row gap-2 sm:items-center">
+<button type="button" onclick="exportFullAppBackup()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-4 py-3 rounded-lg flex items-center justify-center gap-2"><i class="fa-solid fa-file-export"></i> تصدير نسخة شاملة (JSON)</button>
+<div class="flex-1 min-w-0"><label for="full-app-backup-file" class="block text-[11px] font-bold text-slate-700 mb-1">اختيار ملف نسخة احتياطية لاسترجاعه</label><input id="full-app-backup-file" type="file" accept=".json,application/json" class="w-full text-xs border border-slate-300 rounded-lg p-2 bg-slate-50" /></div>
+<button type="button" onclick="importFullAppBackup()" class="bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs px-4 py-3 rounded-lg flex items-center justify-center gap-2"><i class="fa-solid fa-file-import"></i> استيراد واسترجاع</button>
+</div>
+<p class="text-[10px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg p-2">تنبيه: الاستيراد يستبدل البيانات الحالية بالكامل ببيانات الملف. صدّر نسخة من بياناتك الحالية أولاً. بعد الاستيراد تُحفظ البيانات محلياً وتُرسل للمزامنة السحابية عند توفر الاتصال.</p>
 </div>
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -6041,9 +6051,14 @@ footer{letter-spacing:.01em;line-height:1.8}
                     // ضمان وجود السجلات المعروفة في الإصدارات السابقة، مع الإبقاء على أي مفاتيح إضافية.
                     ['projects','transactions','transfers','advances','internalLoans','residents','people','memberRegistry','dues','dueRecords','importedResidentBatches','subscribers','waterInvoices','waterPayments','waterReadings','waterNotifications','waterMonthClosures','meetings','meetingMinutes','auditLogs','users'].forEach(k => { if (!Array.isArray(appData[k])) appData[k] = []; });
                     normalizeAssociationData();
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                    if (!Array.isArray(appData.dues)) appData.dues = [];
+                    if (!Array.isArray(appData.dueRecords)) appData.dueRecords = [];
+                    ensureDueRecordsSynced();
+                    // إعادة ضبط لقطة التدقيق حتى لا تُسجل عملية الاستيراد كآلاف التعديلات الفردية.
+                    if (typeof createAuditSnapshot === 'function') auditSnapshot = createAuditSnapshot();
+                    saveState();
                     if (input) input.value = ''; renderAll();
-                    showToast('تم استرجاع النسخة الشاملة بنجاح');
+                    showToast('تم استرجاع النسخة الشاملة بنجاح، بما فيها الواجبات والأداءات');
                 } catch (e) { console.error(e); showToast('تعذر استرجاع النسخة: ' + (e.message || 'ملف غير صالح'), true); }
             };
             reader.onerror = () => showToast('تعذرت قراءة الملف المحدد', true);
